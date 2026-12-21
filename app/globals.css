@@ -12,7 +12,7 @@
   /* text */
   --text-primary: #F4F4F6;
   --text-muted: #A0A0AB;
-  --text-faint: #5C5C6B;
+  --text-faint: #8B8B9A;
 
   /* accent */
   --indigo: #6C5CE7;
@@ -85,22 +85,6 @@ body {
   text-transform: uppercase;
 }
 
-.badge-confidence-high {
-  background: var(--positive-bg);
-  color: var(--positive);
-  border: 1px solid rgba(34, 197, 94, 0.25);
-}
-.badge-confidence-med {
-  background: var(--caution-bg);
-  color: var(--caution);
-  border: 1px solid rgba(245, 158, 11, 0.25);
-}
-.badge-confidence-low {
-  background: rgba(160, 160, 171, 0.1);
-  color: var(--text-muted);
-  border: 1px solid rgba(160, 160, 171, 0.2);
-}
-
 /* ── Skeleton animation ─────────────────────────────────────────────────── */
 @keyframes shimmer {
   0% { background-position: -400px 0; }
@@ -118,6 +102,8 @@ body {
   animation: shimmer 1.6s infinite linear;
   border-radius: 6px;
 }
+
+::selection { background: var(--indigo); color: #fff; }
 
 /* ── Focus ring ─────────────────────────────────────────────────────────── */
 :focus-visible {

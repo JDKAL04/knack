@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/JDKAL04/knack/actions/workflows/tests.yml/badge.svg)](https://github.com/JDKAL04/knack/actions/workflows/tests.yml)
 
-**Everyone has a tell.** Knack reads your bank statement and your stock trades together and shows the habits in them. It runs on your own computer, and your files never leave your browser.
+**Private behavioural finance analytics.** Knack reads your bank statements and stock trades and shows the habits in them. It all happens in your browser, so your files never leave your device.
 
 It describes habits and gives no advice: nothing in Knack tells you what to buy, sell or cancel.
 
@@ -55,7 +55,9 @@ Built with Next.js, TypeScript, Recharts, pdf.js and IndexedDB.
 
 ## Privacy
 
-Files are read in your browser and never uploaded. The transactions and trades are saved in that browser until you clear them in Settings. One feature uses the internet with your data: **Live prices** sends the symbols of the stocks you hold (not how many) to Yahoo Finance when you press it.
+Files are read in your browser and never uploaded. The transactions and trades are saved in that browser until you clear them in Settings. One feature sends something: **Live prices** looks up the symbols of the stocks you hold (not how many) on Yahoo Finance. It is off until you agree to a notice that says so.
+
+The site also sends a security rule (`connect-src 'self'`) that stops its pages from contacting any other website.
 
 ## Options
 

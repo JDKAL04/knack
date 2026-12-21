@@ -6,10 +6,13 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useApp } from '@/lib/context';
+import { DEMO_ONLY } from '@/lib/demo-only';
 
 const INR = (n: number) =>
   new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.abs(n));
 const PCT = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
+
+const PRICE_CONSENT = 'knack_live_prices';
 
 const SECTOR_COLORS: Record<string, string> = {
   Banking: '#6C5CE7',
@@ -27,6 +30,7 @@ export default function PortfolioPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [pricesAt, setPricesAt] = useState<string | null>(null);
   const [priceProblem, setPriceProblem] = useState('');
+  const [asking, setAsking] = useState(false);
 
   const refreshPrices = useCallback(async () => {
     if (!dataSet?.holdings.length || mode === 'demo') return;
@@ -55,6 +59,17 @@ export default function PortfolioPage() {
       setRefreshing(false);
     }
   }, [dataSet, mode, updateHoldingPrices]);
+
+  // Symbols leave the device, so nothing is sent until the user has agreed once in this browser.
+  const askOrRefresh = () => {
+    if (localStorage.getItem(PRICE_CONSENT) === '1') refreshPrices();
+    else setAsking(true);
+  };
+  const agree = () => {
+    localStorage.setItem(PRICE_CONSENT, '1');
+    setAsking(false);
+    refreshPrices();
+  };
 
   const totalValue = useMemo(() =>
     dataSet?.holdings.reduce((s, h) => s + h.currentValue, 0) ?? 0,
@@ -127,9 +142,9 @@ export default function PortfolioPage() {
             {pricesAt && <span style={{ color: 'var(--text-faint)' }}> · prices refreshed {new Date(pricesAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}
           </p>
         </div>
-        {mode === 'mydata' && dataSet.holdings.length > 0 && (
+        {mode === 'mydata' && !DEMO_ONLY && (
           <button
-            onClick={refreshPrices}
+            onClick={askOrRefresh}
             disabled={refreshing}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border shrink-0 transition-colors disabled:opacity-50"
             style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
@@ -140,10 +155,26 @@ export default function PortfolioPage() {
         )}
       </motion.div>
 
+      {asking && (
+        <section aria-labelledby="price-notice" className="card p-5 space-y-3 text-sm" style={{ borderColor: 'var(--indigo)', color: 'var(--text-muted)' }}>
+          <h2 id="price-notice" className="font-semibold" style={{ color: 'var(--text-primary)' }}>Before looking up live prices</h2>
+          <p>
+            <strong style={{ color: 'var(--text-primary)' }}>Sent:</strong> only the symbols of the stocks you hold ({dataSet.holdings.slice(0, 3).map(h => h.symbol).join(', ')}{dataSet.holdings.length > 3 ? ` and ${dataSet.holdings.length - 3} more` : ''}). They go through Knack&apos;s server to Yahoo Finance to fetch prices, and Knack doesn&apos;t save them.
+          </p>
+          <p>
+            <strong style={{ color: 'var(--text-primary)' }}>Stays in this browser:</strong> your files, how many shares you own, what you paid, and all your bank data.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button onClick={agree} autoFocus className="px-4 py-2 rounded-lg font-medium" style={{ background: '#6350e0', color: '#fff' }}>Send symbols and get prices</button>
+            <button onClick={() => setAsking(false)} className="px-4 py-2 rounded-lg border" style={{ borderColor: 'var(--border)', color: 'var(--text-primary)' }}>Not now</button>
+          </div>
+        </section>
+      )}
+
       {mode === 'mydata' && (
         <motion.div variants={FADE_UP} className="card p-4 text-xs space-y-1" style={{ color: 'var(--text-muted)' }}>
           <p>Worked out from your uploaded trades. Shares bought before them, bonus issues and splits are not included.</p>
-          {oldPrices && <p style={{ color: 'var(--caution)' }}>Prices with a date are from your last trade in that stock, not today&apos;s price. &quot;Live prices&quot; sends only the stock symbols to Yahoo Finance.</p>}
+          {oldPrices && <p style={{ color: 'var(--caution)' }}>Prices with a date are from your last trade in that stock, not today&apos;s price.</p>}
           {priceProblem && <p style={{ color: 'var(--negative)' }}>{priceProblem}</p>}
         </motion.div>
       )}

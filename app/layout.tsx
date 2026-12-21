@@ -15,10 +15,16 @@ const geistMono = Geist_Mono({
   display: 'swap',
 });
 
+const title = 'Knack: private behavioural finance analytics';
+const description = 'See the habits in your bank statements and stock trades. Knack runs in your browser, so your files never leave your device.';
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
 export const metadata: Metadata = {
-  title: 'Knack — Everyone has a tell.',
-  description:
-    'Knack reads your spending and investing data and shows the habits in it. It describes; it never advises.',
+  metadataBase: new URL(host ? `https://${host}` : 'http://localhost:3000'),
+  title,
+  description,
+  openGraph: { title, description, type: 'website', images: '/share.png' },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

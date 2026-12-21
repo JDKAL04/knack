@@ -1,238 +1,156 @@
-'use client';
-
+import type { CSSProperties } from 'react';
+import { Bricolage_Grotesque } from 'next/font/google';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { ArrowRight, TrendingUp, Brain, Target, Shield, Zap, BarChart2 } from 'lucide-react';
-import { useApp } from '@/lib/context';
-import { DEMO_ONLY } from '@/lib/demo-only';
+import { DemoLink } from './demo-link';
+import styles from './landing.module.css';
 import { getDemoDataSet } from '@/lib/demo-data';
-import { b2Subscriptions } from '@/lib/engine/detectors';
-import { m1CashFlow, m2SavingsRate } from '@/lib/engine/models';
+import { DEMO_ONLY } from '@/lib/demo-only';
+import {
+  b1LifestyleInflation, b2Subscriptions, b3DispositionEffect, b4Overtrading, b5PanicClustering,
+} from '@/lib/engine/detectors';
+import { matchLots } from '@/lib/engine/lots';
 
-const INR = (n: number) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(n);
+const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
+const INR = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
-// The preview shows what the demo really calculates.
-const demoTransactions = getDemoDataSet().transactions;
-const demo = {
-  ...m1CashFlow(demoTransactions),
-  ...m2SavingsRate(demoTransactions, 0),
-  subscriptions: b2Subscriptions(demoTransactions).monthlyTotal,
-};
+// Everything on this page is calculated from the demo, so it can't drift from what the app shows.
+const { transactions, trades, indexMoves } = getDemoDataSet();
+const sales = matchLots(trades).closed.sort((a, b) => a.holdDays - b.holdDays);
+// The chart's last day
+const longest = Math.max(...sales.map((s) => s.holdDays));
+const inflation = b1LifestyleInflation(transactions);
+const subscriptions = b2Subscriptions(transactions);
+const holding = b3DispositionEffect(trades);
+const costs = b4Overtrading(trades);
+const panic = b5PanicClustering(trades, indexMoves);
 
-const FADE_UP = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.45 } },
-};
+const HABITS = [
+  ['Lifestyle inflation', 'Spending on dining, shopping and travel creeping up month after month.',
+    `${INR(inflation.baseMonthlyDiscretionary)} a month became ${INR(inflation.latestMonthlyDiscretionary)} in ${inflation.windowMonths} months`],
+  ['The disposition effect', 'Selling winners early and holding on to losers.',
+    `Losers were held ${Math.round(holding.dispositionGapDays)} days longer`],
+  ['Panic selling', 'Sales that cluster around sharp market drops.',
+    `${panic.totalPanicSells} sales within two days of a 2% fall`],
+  ['Quiet subscriptions', 'Small charges that repeat every month.',
+    `${INR(subscriptions.monthlyTotal)} a month across ${subscriptions.subscriptions.length} services`],
+  ['The cost of trading', 'Brokerage and transaction tax, added up.',
+    `About ${INR(costs.totalTradingCost)} over ${costs.totalTrades} trades`],
+];
 
-const FEATURES = [
-  {
-    icon: Brain,
-    title: 'Behavioural engine',
-    desc: 'Detects lifestyle inflation, active subscriptions, disposition effect, trading costs, and panic-sell clustering.',
-  },
-  {
-    icon: Target,
-    title: 'Describes, never advises',
-    desc: 'Every pattern comes from your own numbers, shown with the figures behind it. Knack never tells you what to buy, sell or cancel.',
-  },
-  {
-    icon: BarChart2,
-    title: 'Spending + investing, unified',
-    desc: 'One read across both domains. Behavioural patterns that show up in your spending often show up in your trades too.',
-  },
-  {
-    icon: TrendingUp,
-    title: 'Portfolio clarity',
-    desc: 'Holdings, allocation, and profit and loss, worked out from your trades.',
-  },
-  {
-    icon: Zap,
-    title: 'Instant demo',
-    desc: 'Try on a curated sample dataset instantly — no login, no uploads. The demo is a real preview of the product.',
-  },
-  {
-    icon: Shield,
-    title: 'Private by design',
-    desc: 'Your data stays yours. Files are read in your browser and never uploaded. The demo uses a fictional person.',
-  },
+const DATA = [
+  ['Your bank statements and tradebooks', 'Read in your browser and then forgotten. They are not uploaded.'],
+  ['Your transactions, trades and goals', 'Saved in this browser only, until you clear them.'],
+  ['The stock symbols you hold', 'Sent to look up live prices, only after you agree to a notice that says so.'],
+  ['Your name, email or account', 'Knack has no sign-up and never asks.'],
 ];
 
 export default function LandingPage() {
-  const router = useRouter();
-  const { setMode } = useApp();
-
-  const handleDemo = () => {
-    setMode('demo');
-    router.push('/dashboard');
-  };
-
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Nav */}
-      <header className="border-b sticky top-0 z-50 backdrop-blur-md" style={{ borderColor: 'var(--border)', background: 'rgba(11,11,15,0.85)' }}>
-        <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-          <span className="font-bold text-lg tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            Knack
-          </span>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              onClick={handleDemo}
-              className="text-sm px-4 py-1.5 rounded-lg border transition-colors"
-              style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
-            >
-              Try demo
-            </Link>
-            {!DEMO_ONLY && <Link
-              href="/connect"
-              className="text-sm px-4 py-1.5 rounded-lg font-medium transition-colors"
-              style={{ background: 'var(--indigo)', color: '#fff' }}
-            >
-              Use my data
-            </Link>}
-          </div>
-        </div>
+    <div className={`${display.variable} ${styles.page}`}>
+      <header className={styles.nav}>
+        <span className={styles.wordmark}>Knack</span>
+        <nav aria-label="Main">
+          <a href="#privacy">Privacy</a>
+          <a href="#habits">Habits</a>
+          <a href="https://github.com/JDKAL04/knack">Source code</a>
+        </nav>
       </header>
 
-      {/* Hero */}
-      <main className="flex-1">
-        <section className="max-w-6xl mx-auto px-6 pt-20 pb-24 text-center">
-          <motion.div initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.08 } } }}>
-            <motion.div variants={FADE_UP} className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-6" style={{ background: 'var(--indigo-glow)', color: 'var(--indigo)', border: '1px solid rgba(108,92,231,0.3)' }}>
-              <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: 'var(--indigo)' }} />
-              Demo available — no login required
-            </motion.div>
-
-            <motion.h1 variants={FADE_UP} className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight mb-6 leading-tight" style={{ color: 'var(--text-primary)' }}>
-              Everyone has a tell.
-              <br />
-              <span style={{ color: 'var(--indigo)' }}>Knack finds yours.</span>
-            </motion.h1>
-
-            <motion.p variants={FADE_UP} className="text-lg sm:text-xl max-w-2xl mx-auto mb-10 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              One dashboard that reads across your spending and investing, and shows the habits in it, with the numbers behind each one.
-            </motion.p>
-
-            <motion.div variants={FADE_UP} className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                onClick={handleDemo}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-base font-semibold transition-all hover:opacity-90 active:scale-95"
-                style={{ background: 'var(--indigo)', color: '#fff' }}
-              >
-                Try the demo
-                <ArrowRight size={16} />
-              </button>
-              {!DEMO_ONLY && <Link
-                href="/connect"
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-base font-medium border transition-all hover:border-zinc-500"
-                style={{ borderColor: 'var(--border)', color: 'var(--text-muted)', background: 'var(--surface)' }}
-              >
-                Use my data
-              </Link>}
-            </motion.div>
-          </motion.div>
+      <main>
+        <section className={styles.hero}>
+          <h1>See your money habits without showing anyone your bank statement</h1>
+          <p>
+            Knack is behavioural finance analytics for bank statements and stock trades. It works inside your browser,
+            so the files stay on your device.
+          </p>
+          <div className={styles.actions}>
+            <DemoLink className={styles.primary}>Try the demo</DemoLink>
+            {!DEMO_ONLY && <Link className={styles.secondary} href="/connect">Use my own files</Link>}
+          </div>
         </section>
 
-        {/* Demo preview strip */}
-        <section className="max-w-6xl mx-auto px-6 pb-16">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5, duration: 0.6 }}
-            className="rounded-2xl overflow-hidden border"
-            style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
-          >
-            {/* Fake browser chrome */}
-            <div className="flex items-center gap-1.5 px-4 py-3 border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface-hover)' }}>
-              <div className="w-3 h-3 rounded-full bg-red-500/60" />
-              <div className="w-3 h-3 rounded-full bg-yellow-500/60" />
-              <div className="w-3 h-3 rounded-full bg-green-500/60" />
-              <div className="ml-3 flex-1 rounded-md px-3 py-1 text-xs text-center" style={{ background: 'var(--bg)', color: 'var(--text-faint)' }}>
-                knack / dashboard
-              </div>
-              <span className="badge-demo ml-2">Demo data</span>
+        {/* Scrolling moves the days forward. Without support for that, or with reduced motion, it shows the last day. */}
+        <section className={styles.stage} aria-labelledby="held" style={{ '--last': longest } as CSSProperties}>
+          <div className={styles.pin}>
+            <div className={styles.stageHead}>
+              <h2 id="held">How long an investor held six shares</h2>
+              <p className={styles.day} aria-hidden="true">Day </p>
             </div>
-            {/* Mini dashboard preview */}
-            <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { label: 'Avg Monthly Income', value: `₹${INR(demo.avgMonthlyIncome)}`, positive: true },
-                { label: 'Avg Monthly Spend', value: `₹${INR(demo.avgMonthlyExpenses)}`, positive: false },
-                { label: 'Savings Rate', value: `${(demo.rate * 100).toFixed(1)}%`, positive: true },
-                { label: 'Subscriptions / yr', value: `₹${INR(demo.subscriptions * 12)}`, positive: false, warn: true },
-              ].map(s => (
-                <div key={s.label} className="rounded-xl p-4 border" style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}>
-                  <p className="text-xs mb-1" style={{ color: 'var(--text-faint)' }}>{s.label}</p>
-                  <p className="text-xl font-bold tabular-nums" style={{ color: s.warn ? 'var(--negative)' : s.positive ? 'var(--positive)' : 'var(--text-primary)' }}>
-                    {s.value}
-                  </p>
-                </div>
+            <ol>
+              {sales.map((sale) => (
+                <li
+                  key={sale.symbol}
+                  className={sale.pnl > 0 ? styles.win : styles.loss}
+                  style={{ '--held': sale.holdDays } as CSSProperties}
+                >
+                  <span>{sale.symbol}</span>
+                  <span className={styles.track}>
+                    <span className={styles.bar} />
+                    <span className={styles.sold}>
+                      sold on day {sale.holdDays}, {sale.pnl > 0 ? 'profit' : 'loss'} of {INR(Math.abs(sale.pnl))}
+                    </span>
+                  </span>
+                </li>
               ))}
-            </div>
-            <div className="px-6 pb-4 flex items-center gap-2 text-xs" style={{ color: 'var(--text-faint)' }}>
-              <span className="badge-demo">Demo data</span>
-              <span>These figures come from the demo&apos;s made-up data.</span>
-              <button
-                onClick={handleDemo}
-                className="ml-auto text-xs font-medium"
-                style={{ color: 'var(--indigo)' }}
-              >
-                See full demo →
-              </button>
-            </div>
-          </motion.div>
-        </section>
-
-        {/* Features grid */}
-        <section className="max-w-6xl mx-auto px-6 pb-24">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {FEATURES.map((f, i) => (
-              <motion.div
-                key={f.title}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 + i * 0.07, duration: 0.45 }}
-                className="card card-hover p-6"
-              >
-                <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-4" style={{ background: 'var(--indigo-glow)' }}>
-                  <f.icon size={18} style={{ color: 'var(--indigo)' }} />
-                </div>
-                <h3 className="font-semibold mb-2 text-sm" style={{ color: 'var(--text-primary)' }}>{f.title}</h3>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>{f.desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* CTA strip */}
-        <section className="border-t" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-          <div className="max-w-6xl mx-auto px-6 py-16 text-center">
-            <h2 className="text-3xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>
-              See what your data says about you
-            </h2>
-            <p className="text-base mb-8 max-w-xl mx-auto" style={{ color: 'var(--text-muted)' }}>
-              Start with the demo. No login needed.
+            </ol>
+            <p>
+              The three that made money were gone by day {Math.max(...sales.filter((s) => s.pnl > 0).map((s) => s.holdDays))}.
+              The three that lost money stayed for about {Math.round(holding.avgLoserHoldDays / 30)} months. Behavioural
+              finance calls this the disposition effect. These trades belong to the demo&apos;s fictional investor.
             </p>
-            <button
-              onClick={handleDemo}
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl text-base font-semibold transition-all hover:opacity-90"
-              style={{ background: 'var(--indigo)', color: '#fff' }}
-            >
-              Try the demo
-              <ArrowRight size={16} />
-            </button>
           </div>
+        </section>
+
+        <section id="privacy" className={styles.privacy}>
+          <div>
+            <h2>No data shared, and here is how to check</h2>
+            <p>
+              The code that opens your statement, sorts the transactions and looks for habits runs on your device. Knack
+              has no database and no accounts, so there is nowhere for your statement to go.
+            </p>
+            <ul>
+              <li>Open your browser&apos;s Network tab, add a file, and watch: nothing from it is sent.</li>
+              <li>The site carries a security rule that stops the page from contacting any other website.</li>
+              <li>All the code is <a href="https://github.com/JDKAL04/knack">public</a>, and it runs on your own computer too.</li>
+            </ul>
+          </div>
+          <dl>
+            {DATA.map(([what, where]) => (
+              <div key={what}><dt>{what}</dt><dd>{where}</dd></div>
+            ))}
+          </dl>
+        </section>
+
+        <section id="habits" className={styles.habits}>
+          <h2>Five habits, measured from your own numbers</h2>
+          <p>Behavioural finance studies the patterns people repeat with money. These are the ones Knack looks for, with what it found in the demo.</p>
+          <ul>
+            {HABITS.map(([name, meaning, found]) => (
+              <li key={name}>
+                <h3>{name}</h3>
+                <p>{meaning}</p>
+                <p className={styles.found}>{found}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.close}>
+          <h2>What Knack leaves to you</h2>
+          <p>
+            Deciding what to do. Knack shows a habit and the figures behind it, and stops there.
+          </p>
+          <p>
+            It reads PDF statements from HDFC, ICICI, SBI, Axis and Kotak, and tradebooks from Zerodha, Angel One, Upstox, Groww, ICICI Direct and
+            HDFC Securities.
+          </p>
+          <DemoLink className={styles.primary}>Try the demo</DemoLink>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t py-6" style={{ borderColor: 'var(--border)' }}>
-        <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
-            Knack describes habits. It gives no investment advice and is not registered with SEBI as an investment adviser.
-          </p>
-          <Link href="/privacy" className="text-xs" style={{ color: 'var(--text-faint)' }}>Privacy</Link>
-        </div>
+      <footer className={styles.footer}>
+        <p>Knack gives no investment advice and is not registered with SEBI as an investment adviser.</p>
+        <Link href="/privacy">Privacy details</Link>
       </footer>
     </div>
   );
