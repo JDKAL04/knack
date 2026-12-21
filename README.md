@@ -26,19 +26,41 @@ It also shows your portfolio, lets you compare your data with your own targets, 
 |---|---|
 | **Habits** ![Insights](docs/insights.png) | **Portfolio** ![Portfolio](docs/portfolio.png) |
 
-## Run it
+## Install it on your computer
 
-You need [Node.js](https://nodejs.org/) 22 or newer.
+Works on Windows, macOS and Linux. No account, database or API key is needed.
 
-```
-git clone https://github.com/JDKAL04/knack.git
-cd knack
-npm install
-npm run build
-npm start
-```
+1. Install [Node.js](https://nodejs.org/) 22 or newer. `node -v` in a terminal shows your version.
+2. Get the code. With [Git](https://git-scm.com/):
 
-Open http://localhost:3000 and press **Try the demo**, or **Use my data** to upload your own files:
+   ```
+   git clone https://github.com/JDKAL04/knack.git
+   cd knack
+   ```
+
+   Without Git, press **Code**, then **Download ZIP** at the top of this page. Unzip it and open a terminal in that folder.
+3. Install and build it. This is needed once:
+
+   ```
+   npm install
+   npm run build
+   ```
+
+4. Start it:
+
+   ```
+   npm start
+   ```
+
+5. Open http://localhost:3000. Press `Ctrl+C` in the terminal to stop Knack, and run `npm start` to use it again.
+
+If port 3000 is taken, use `npm start -- -p 3001` and open http://localhost:3001. Each address keeps its own data, so stay with the same one.
+
+To update, run `git pull`, then `npm install` and `npm run build` again. To remove Knack, clear your data in its Settings and delete the folder.
+
+## Use it
+
+Press **Try the demo**, or **Use my own files** to upload yours:
 
 - **Bank statements (PDF):** HDFC, ICICI, SBI, Axis, Kotak. Scanned statements can't be read.
 - **Tradebooks (CSV or Excel):** Zerodha, Angel One, Upstox, Groww, ICICI Direct, HDFC Securities.

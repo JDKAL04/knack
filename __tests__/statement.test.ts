@@ -95,8 +95,28 @@ describe('what it refuses to guess', () => {
   });
 });
 
+describe('descriptions', () => {
+  test('wrapped lines are joined, reference columns and footers are not', () => {
+    const r = parseStatement(`
+Opening Balance 1,000.00
+01/04/26  TO TRANSFER-UPI/DR/609112345678/SWIGGY/YESB  609112345678  01/04/26   100.00     900.00
+            swiggy@ybl/Food order
+02/04/26  NEFT CR ACME PVT LTD                         N0912         02/04/26              50.00    950.00
+          TRANSACTION TOTAL
+          OFFICE ADDRESS`, 'hdfc');
+    expect(r.transactions.map((t) => [t.amount, t.description])).toEqual([
+      [-100, 'TO TRANSFER-UPI/DR/SWIGGY/YESB swiggy@ybl/Food order'], [50, 'NEFT CR ACME PVT LTD'],
+    ]);
+  });
+
+  test('a gap ends the description', () => {
+    const r = parseStatement('Opening Balance 10.00\n01/04/26  A SHOP    1.00  9.00\n\n            Branch', 'hdfc');
+    expect(r.transactions[0].description).toBe('A SHOP');
+  });
+});
+
 test('PDF text is put back into rows and columns', () => {
-  const at = (str: string, x: number, y: number) => ({ str, width: str.length * 3, transform: [1, 0, 0, 1, x, y] });
+  const at = (str: string, x: number, y: number) => ({ str, width: str.length * 3, transform: [10, 0, 0, 10, x, y] });
   // Stored out of order, with one item sitting slightly lower on the same row.
   const text = itemsToText([at('9,550.00', 300, 700), at('B', 60, 680), at('A', 60, 699), at(' ', 90, 700), at('01/05/26', 0, 700)]);
   const lines = text.split('\n');

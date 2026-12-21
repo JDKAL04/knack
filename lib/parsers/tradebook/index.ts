@@ -40,13 +40,22 @@ const ESTIMATED_BROKERAGE: Record<SupportedBroker, number> = {
 
 // Column names the brokers use, best first. Compared without case, spaces or punctuation.
 const COLUMNS = {
-  symbol: ['symbol', 'scripname', 'scrip', 'stockname', 'stock', 'instrument'],
+  symbol: ['symbol', 'scripname', 'scrip', 'scripcontract', 'stockname', 'stock', 'company', 'instrument'],
   isin: ['isin'],
-  date: ['tradedate', 'date', 'orderdate', 'orderexecutiontime'],
-  side: ['tradetype', 'buysell', 'transactiontype', 'bs', 'transaction', 'type'],
+  date: ['tradedate', 'date', 'orderdate', 'orderexecutiontime', 'executiondateandtime'],
+  side: ['tradetype', 'buysell', 'transactiontype', 'bs', 'transaction', 'side', 'type'],
   quantity: ['quantity', 'qty'],
   price: ['netrate', 'tradeprice', 'traderate', 'price', 'rate'],
+  buyPrice: ['buyprice'], // Angel One has a price column for each side
+  sellPrice: ['sellprice'],
+  value: ['value'], // Groww gives what the order cost, not its price
   brokerage: ['brokerage'],
+  order: ['orderid'],
+  status: ['orderstatus'],
+  // Upstox names only the underlying, so an option needs these to be told apart
+  optionType: ['instrumenttype'],
+  strike: ['strikeprice'],
+  expiry: ['expiry'],
 };
 type Column = keyof typeof COLUMNS;
 
@@ -75,31 +84,48 @@ function parseSide(text: string): 'BUY' | 'SELL' | null {
 export function parseTradebook(table: string[][], broker: SupportedBroker): TradebookParseResult {
   const trades: Trade[] = [];
   const parseErrors: string[] = [];
+  const firstOfOrder = new Map<string, Trade>();
+  const orderBrokerage: { order: string; amount: number; line: string }[] = [];
 
   const headerAt = table.findIndex((row) => {
     const c = findColumns(row);
-    return [c.symbol, c.date, c.side, c.quantity, c.price].every((i) => i >= 0);
+    return [c.symbol, c.date, c.side, c.quantity, Math.max(c.price, c.buyPrice, c.value)].every((i) => i >= 0);
   });
   if (headerAt >= 0) {
     const columns = findColumns(table[headerAt]);
     for (const row of table.slice(headerAt + 1)) {
       const cell = (key: Column) => (row[columns[key]] ?? '').trim();
-      if (!row.some((c) => c.trim())) continue;
+      if (!parseSide(cell('side')) && !cell('quantity')) continue; // blank line or footnote
+      if (/cancel|reject|fail/i.test(cell('status'))) continue;
 
-      const symbol = cell('symbol');
+      const option = parseNumber(cell('strike')) > 0;
+      const symbol = [cell('symbol'), ...(option ? [cell('strike'), cell('optionType'), cell('expiry')] : [])].join(' ');
       const date = parseDate(cell('date'));
       const side = parseSide(cell('side'));
       const quantity = parseNumber(cell('quantity'));
-      const price = parseNumber(cell('price'));
-      if (!symbol || !date || !side || !(quantity > 0) || !(price > 0)) {
-        parseErrors.push(row.join(', ').slice(0, 80));
+      const stated = parseNumber(cell('brokerage'));
+      const line = row.join(', ').slice(0, 80);
+      if (quantity === 0 && stated > 0) { // Angel One lists an order's brokerage on a row of its own
+        orderBrokerage.push({ order: cell('order'), amount: stated, line });
         continue;
       }
-      const stated = parseNumber(cell('brokerage'));
-      trades.push({
+      const price = [cell('price'), cell(side === 'BUY' ? 'buyPrice' : 'sellPrice')].map(parseNumber).find((p) => p > 0)
+        ?? parseNumber(cell('value')) / quantity;
+      if (!symbol || !date || !side || !(quantity > 0) || !(price > 0)) {
+        parseErrors.push(line);
+        continue;
+      }
+      const trade: Trade = {
         symbol, isin: cell('isin') || undefined, date, side, quantity, price,
         brokerage: Number.isNaN(stated) ? price * quantity * ESTIMATED_BROKERAGE[broker] : Math.abs(stated),
-      });
+      };
+      trades.push(trade);
+      if (!firstOfOrder.has(cell('order'))) firstOfOrder.set(cell('order'), trade);
+    }
+    for (const { order, amount, line } of orderBrokerage) {
+      const trade = order && firstOfOrder.get(order);
+      if (trade) trade.brokerage += amount;
+      else parseErrors.push(line);
     }
   }
 

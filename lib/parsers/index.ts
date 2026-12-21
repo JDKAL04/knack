@@ -19,13 +19,3 @@ export interface ParseResult extends StatementResult {
 export function parseStatement(text: string, bank: SupportedBank): ParseResult {
   return { bank, ...parseStatementText(text) };
 }
-
-export function detectBank(text: string): SupportedBank | null {
-  const lower = text.toLowerCase();
-  if (lower.includes('hdfc bank')) return 'hdfc';
-  if (lower.includes('icici bank')) return 'icici';
-  if (lower.includes('state bank of india') || lower.includes('sbi')) return 'sbi';
-  if (lower.includes('axis bank')) return 'axis';
-  if (lower.includes('kotak mahindra') || lower.includes('kotak bank')) return 'kotak';
-  return null;
-}

@@ -140,6 +140,12 @@ describe('B2 active subscriptions', () => {
     expect(names(txns)).toEqual(['UPI-NETFLIX-1001']);
   });
 
+  test('keeps payees apart when every line starts the same way', () => {
+    const line = (payee: string, day: string) => monthly(payee, 'Transfers', [199, 199], day)
+      .map((t, i) => ({ ...t, category: 'Other', description: `TO TRANSFER-UPI/DR/60911234567${i}/${payee}` }));
+    expect(names([...line('HOTSTAR', '05'), ...line('AUDIBLE', '20')]).map((n) => n.split('/').at(-1)).sort()).toEqual(['AUDIBLE', 'HOTSTAR']);
+  });
+
   test('the demo shows exactly its three subscriptions, whatever today is', () => {
     const r = b2Subscriptions(getDemoDataSet().transactions);
     expect(r.subscriptions.map((s) => s.description)).toEqual(['Headspace App', 'Netflix IN', 'Spotify India']);

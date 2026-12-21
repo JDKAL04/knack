@@ -63,6 +63,8 @@ const NOT_SUBSCRIPTIONS = [
   'Transportation', 'Dining', 'Travel', 'Health', 'Education', 'Investment', 'Transfers', 'ATM / Cash',
 ];
 
+const PAYMENT_WORDS = /\b(to|by|from|transfer|payment|upi|neft|imps|rtgs|nach|ach|pos|vpa|dr|cr|p2a|p2m)\b/g;
+
 export function b2Subscriptions(transactions: Transaction[]): B2Result {
   // Measured from the end of the data, because statements are often uploaded months later.
   const end = transactions.reduce((latest, t) => (t.date > latest ? t.date : latest), '');
@@ -70,8 +72,8 @@ export function b2Subscriptions(transactions: Transaction[]): B2Result {
   const byPayee: Record<string, Transaction[]> = {};
   for (const t of transactions) {
     if (t.amount >= 0 || NOT_SUBSCRIPTIONS.includes(t.category)) continue;
-    // Reference numbers change every month, so compare letters only.
-    const payee = t.description.toLowerCase().replace(/[^a-z]/g, '').slice(0, 20);
+    // Leave out how it was paid, and compare letters only because reference numbers change.
+    const payee = t.description.toLowerCase().replace(PAYMENT_WORDS, ' ').replace(/[^a-z]/g, '').slice(0, 20);
     if (payee) (byPayee[payee] ??= []).push(t);
   }
 

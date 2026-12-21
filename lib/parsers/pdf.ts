@@ -16,9 +16,11 @@ export async function parseStatementPdf(data: ArrayBuffer, bank: SupportedBank):
       const { items } = await (await doc.getPage(n)).getTextContent();
       pages.push(itemsToText(items.filter((item) => 'str' in item)));
     }
-    const result = parseStatement(pages.join('\n'), bank);
+    const result = parseStatement(pages.join('\n\n'), bank);
     if (!result.transactions.length) {
-      throw new Error("No transactions found in this PDF. Scanned statements can't be read.");
+      throw new Error(result.parseErrors.length
+        ? `Found ${result.parseErrors.length} rows but could not read their amounts, so nothing was added.`
+        : "No transactions found in this PDF. Scanned statements can't be read.");
     }
     return result;
   } finally {

@@ -16,6 +16,8 @@ export interface StatementResult {
 const AMOUNT = /(-\s?)?(?<![\d.,])(\d[\d,]*\.\d{2})(?![\d.])(\s*\(?\s*(dr|cr)\b\s*\)?)?/gi;
 const OPENING = /opening balance|balance b\/?f|brought forward/i;
 const CLOSING = /closing balance|balance c\/?f|carried forward/i;
+const NOT_A_DESCRIPTION = /\btotal\b|summary|page \d|generated|narration|particulars|description/i;
+const MAX_WRAPPED_LINES = 3;
 
 interface Row {
   line: string;
@@ -42,14 +44,19 @@ function parseAmounts(line: string) {
   });
 }
 
+const letters = (text: string) => text.replace(/[^a-z]/gi, '').length;
+
+/** Of the columns between the date and the amount, the description is the one with the most letters. */
 function describe(text: string): string {
-  return text
-    .replace(new RegExp(DATE, 'gi'), ' ')
-    .replace(/\b\d{9,}\b/g, ' ') // reference numbers
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s-]+|[\s-]+$/g, '')
-    .slice(0, 80);
+  const description = text.split(/\s{2,}/)
+    .map((column) => column.replace(DATE, (date, ...rest) => (rest.at(-2) === 0 ? '' : date)).trim())
+    .reduce((a, b) => (letters(b) > letters(a) ? b : a), '');
+  return description.replace(/^[\s-]+|[\s-]+$/g, '');
 }
+
+/** Long reference numbers say nothing about who was paid. */
+const tidy = (description: string) =>
+  description.replace(/\b\d{9,}\b/g, ' ').replace(/\/\s+\//g, '/').replace(/\s+/g, ' ').trim().slice(0, 120);
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
@@ -82,12 +89,22 @@ export function parseStatementText(text: string): StatementResult {
   let rows: Row[] = [];
   let opening: number | undefined;
   let accountNumber: string | undefined;
+  // The transaction whose description may continue on the next line
+  let open: { row: Row; from: number; to: number; lines: number } | undefined;
 
   for (const line of text.split('\n')) {
     if (!accountNumber && /account\s*(no|number)|a\/c\s*no/i.test(line)) {
       accountNumber = line.match(/\d{9,17}/)?.[0];
     }
     const amounts = parseAmounts(line);
+    const start = line.search(/\S/);
+    if (open && start >= open.from && line.length <= open.to && !amounts.length
+        && open.lines < MAX_WRAPPED_LINES && !NOT_A_DESCRIPTION.test(line)) {
+      open.row.description += ` ${line.trim()}`;
+      open.lines++;
+      continue;
+    }
+    open = undefined;
     if (OPENING.test(line)) {
       if (opening === undefined && amounts.length === 1) opening = amounts[0].signed;
       continue;
@@ -107,10 +124,12 @@ export function parseStatementText(text: string): StatementResult {
       parseErrors.push(line.replace(/\s+/g, ' ').trim().slice(0, 80));
       continue;
     }
-    rows.push({
+    const row: Row = {
       line, date, balance: balance.signed, paise: amount.paise, end: amount.end, marker: amount.marker,
       description: describe(line.slice(dateAt, textEnd)),
-    });
+    };
+    rows.push(row);
+    open = { row, from: dateAt + 6, to: textEnd ?? line.length, lines: 0 };
   }
 
   // Some statements list the newest transaction first.
@@ -128,11 +147,12 @@ export function parseStatementText(text: string): StatementResult {
       parseErrors.push(row.line.replace(/\s+/g, ' ').trim().slice(0, 80));
       continue;
     }
-    const category = categorise(row.description);
+    const description = tidy(row.description);
+    const category = categorise(description);
     transactions.push({
       date: row.date,
       amount: (row.sign * row.paise) / 100,
-      description: row.description,
+      description,
       // Words like "credit" (card) or "interest" also appear on payments.
       category: row.sign < 0 && category === 'Income' ? 'Other' : category,
     });
