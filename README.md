@@ -6,6 +6,8 @@
 
 It describes habits and gives no advice: nothing in Knack tells you what to buy, sell or cancel.
 
+**[Try it live](https://knack-swart.vercel.app)**
+
 ![Dashboard with the demo's made-up data](docs/dashboard.png)
 
 ## What it finds
