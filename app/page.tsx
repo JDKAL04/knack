@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react';
 import { Bricolage_Grotesque } from 'next/font/google';
+import Image from 'next/image';
 import Link from 'next/link';
 import { DemoLink } from './demo-link';
 import styles from './landing.module.css';
+import dashboard from '../docs/dashboard.png';
 import { getDemoDataSet } from '@/lib/demo-data';
 import { DEMO_ONLY } from '@/lib/demo-only';
 import {
@@ -12,144 +14,157 @@ import { matchLots } from '@/lib/engine/lots';
 
 const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
 const INR = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+const REPO = 'https://github.com/JDKAL04/knack';
 
-// Everything on this page is calculated from the demo, so it can't drift from what the app shows.
+// Every figure is calculated from the demo, so the page can't drift from what the app shows.
 const { transactions, trades, indexMoves } = getDemoDataSet();
-const sales = matchLots(trades).closed.sort((a, b) => a.holdDays - b.holdDays);
-// The chart's last day
-const longest = Math.max(...sales.map((s) => s.holdDays));
 const inflation = b1LifestyleInflation(transactions);
-const subscriptions = b2Subscriptions(transactions);
+const { subscriptions, monthlyTotal } = b2Subscriptions(transactions);
 const holding = b3DispositionEffect(trades);
 const costs = b4Overtrading(trades);
 const panic = b5PanicClustering(trades, indexMoves);
+const sales = matchLots(trades).closed.sort((a, b) => a.holdDays - b.holdDays);
+const longest = Math.max(...sales.map((s) => s.holdDays));
+
+const shown = new Set(subscriptions.map((s) => s.description));
+const statement = transactions
+  .filter((t) => /^2026-0[45]-(08|09|10)$/.test(t.date))
+  .sort((a, b) => a.date.localeCompare(b.date));
 
 const HABITS = [
-  ['Lifestyle inflation', 'Spending on dining, shopping and travel creeping up month after month.',
-    `${INR(inflation.baseMonthlyDiscretionary)} a month became ${INR(inflation.latestMonthlyDiscretionary)} in ${inflation.windowMonths} months`],
-  ['The disposition effect', 'Selling winners early and holding on to losers.',
-    `Losers were held ${Math.round(holding.dispositionGapDays)} days longer`],
-  ['Panic selling', 'Sales that cluster around sharp market drops.',
-    `${panic.totalPanicSells} sales within two days of a 2% fall`],
-  ['Quiet subscriptions', 'Small charges that repeat every month.',
-    `${INR(subscriptions.monthlyTotal)} a month across ${subscriptions.subscriptions.length} services`],
-  ['The cost of trading', 'Brokerage and transaction tax, added up.',
-    `About ${INR(costs.totalTradingCost)} over ${costs.totalTrades} trades`],
-];
-
-const DATA = [
-  ['Your bank statements and tradebooks', 'Read in your browser and then forgotten. They are not uploaded.'],
-  ['Your transactions, trades and goals', 'Saved in this browser only, until you clear them.'],
-  ['The stock symbols you hold', 'Sent to look up live prices, only after you agree to a notice that says so.'],
-  ['Your name, email or account', 'Knack has no sign-up and never asks.'],
+  ['Lifestyle inflation', `${INR(inflation.baseMonthlyDiscretionary)} to ${INR(inflation.latestMonthlyDiscretionary)}`,
+    `Monthly spending on dining, shopping and travel over ${inflation.windowMonths} months.`],
+  ['Subscriptions', `${INR(monthlyTotal)} a month`, `Charged by ${subscriptions.length} services, every month.`],
+  ['Panic selling', `${panic.totalPanicSells} sales`, 'Made within two days of the Nifty 50 falling more than 2%.'],
+  ['Trading costs', INR(costs.totalTradingCost), `Brokerage and transaction tax on ${costs.totalTrades} trades.`],
 ];
 
 export default function LandingPage() {
   return (
     <div className={`${display.variable} ${styles.page}`}>
-      <header className={styles.nav}>
-        <span className={styles.wordmark}>Knack</span>
-        <nav aria-label="Main">
-          <a href="#privacy">Privacy</a>
-          <a href="#habits">Habits</a>
-          <a href="https://github.com/JDKAL04/knack">Source code</a>
-        </nav>
-      </header>
-
-      <main>
-        <section className={styles.hero}>
-          <h1>See your money habits without showing anyone your bank statement</h1>
-          <p>
-            Knack is behavioural finance analytics for bank statements and stock trades. It works inside your browser,
-            so the files stay on your device.
-          </p>
+      <div className={styles.hero}>
+        <header className={styles.nav}>
+          <span>Behavioural finance analytics</span>
+          <nav aria-label="Main">
+            <a href="#privacy">Privacy</a>
+            <a href="#habits">Habits</a>
+            <a href={REPO}>Code</a>
+          </nav>
+        </header>
+        <div className={styles.name}><h1>Knack</h1></div>
+        <div className={styles.pitch}>
+          <p>See your money habits without showing anyone your bank statement.</p>
           <div className={styles.actions}>
             <DemoLink className={styles.primary}>Try the demo</DemoLink>
             {!DEMO_ONLY && <Link className={styles.secondary} href="/connect">Use my own files</Link>}
           </div>
+        </div>
+      </div>
+
+      <main>
+        <section className={styles.repeats}>
+          <figure aria-label={`A bank statement with every line blacked out except ${[...shown].join(', ')}`}>
+            <table aria-hidden="true">
+              <tbody>
+                {statement.map((t) => {
+                  const hidden = !shown.has(t.description);
+                  return (
+                    <tr key={t.id} className={hidden ? styles.hidden : styles.visible}>
+                      <td>{new Date(t.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'UTC' })}</td>
+                      <td><span style={{ '--length': `${Math.min(t.description.length, 22)}ch` } as CSSProperties}>{hidden ? '' : t.description}</span></td>
+                      <td><span style={{ '--length': `${INR(-t.amount).length}ch` } as CSSProperties}>{hidden ? '' : INR(-t.amount)}</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </figure>
+          <div>
+            <h2>Knack looks for what repeats</h2>
+            <p>
+              This is two months from the demo&apos;s statement. Between the groceries and the electricity bill, the same
+              three subscriptions come back: {INR(monthlyTotal)} every month.
+            </p>
+            <p>Knack finds lines like these on your device. The rest stays between you and your bank.</p>
+          </div>
         </section>
 
-        {/* Scrolling moves the days forward. Without support for that, or with reduced motion, it shows the last day. */}
-        <section className={styles.stage} aria-labelledby="held" style={{ '--last': longest } as CSSProperties}>
-          <div className={styles.pin}>
-            <div className={styles.stageHead}>
-              <h2 id="held">How long an investor held six shares</h2>
-              <p className={styles.day} aria-hidden="true">Day </p>
-            </div>
+        <section id="habits" className={styles.habits}>
+          <h2>Five habits, with the numbers behind them</h2>
+          <p>These readings come from the demo, a fictional investor called Arjun.</p>
+
+          <figure className={styles.held}>
+            <figcaption>
+              <h3>Holding on to losses</h3>
+              <p>
+                Arjun sold three shares at a profit within {Math.max(...sales.filter((s) => s.pnl > 0).map((s) => s.holdDays))} days.
+                The three sold at a loss were kept about {Math.round(holding.avgLoserHoldDays / 30)} months. Behavioural
+                finance calls it the disposition effect.
+              </p>
+            </figcaption>
             <ol>
               {sales.map((sale) => (
-                <li
-                  key={sale.symbol}
-                  className={sale.pnl > 0 ? styles.win : styles.loss}
-                  style={{ '--held': sale.holdDays } as CSSProperties}
-                >
+                <li key={sale.symbol} className={sale.pnl > 0 ? styles.win : styles.loss}>
                   <span>{sale.symbol}</span>
                   <span className={styles.track}>
-                    <span className={styles.bar} />
-                    <span className={styles.sold}>
-                      sold on day {sale.holdDays}, {sale.pnl > 0 ? 'profit' : 'loss'} of {INR(Math.abs(sale.pnl))}
-                    </span>
+                    <span className={styles.bar} style={{ '--share': sale.holdDays / longest } as CSSProperties} />
+                    <span>{sale.holdDays} days, {sale.pnl > 0 ? 'profit' : 'loss'}</span>
                   </span>
                 </li>
               ))}
             </ol>
-            <p>
-              The three that made money were gone by day {Math.max(...sales.filter((s) => s.pnl > 0).map((s) => s.holdDays))}.
-              The three that lost money stayed for about {Math.round(holding.avgLoserHoldDays / 30)} months. Behavioural
-              finance calls this the disposition effect. These trades belong to the demo&apos;s fictional investor.
-            </p>
-          </div>
-        </section>
+          </figure>
 
-        <section id="privacy" className={styles.privacy}>
-          <div>
-            <h2>No data shared, and here is how to check</h2>
-            <p>
-              The code that opens your statement, sorts the transactions and looks for habits runs on your device. Knack
-              has no database and no accounts, so there is nowhere for your statement to go.
-            </p>
-            <ul>
-              <li>Open your browser&apos;s Network tab, add a file, and watch: nothing from it is sent.</li>
-              <li>The site carries a security rule that stops the page from contacting any other website.</li>
-              <li>All the code is <a href="https://github.com/JDKAL04/knack">public</a>, and it runs on your own computer too.</li>
-            </ul>
-          </div>
-          <dl>
-            {DATA.map(([what, where]) => (
-              <div key={what}><dt>{what}</dt><dd>{where}</dd></div>
+          <dl className={styles.others}>
+            {HABITS.map(([name, figure, meaning]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd className={styles.figure}>{figure}</dd>
+                <dd>{meaning}</dd>
+              </div>
             ))}
           </dl>
         </section>
 
-        <section id="habits" className={styles.habits}>
-          <h2>Five habits, measured from your own numbers</h2>
-          <p>Behavioural finance studies the patterns people repeat with money. These are the ones Knack looks for, with what it found in the demo.</p>
-          <ul>
-            {HABITS.map(([name, meaning, found]) => (
-              <li key={name}>
-                <h3>{name}</h3>
-                <p>{meaning}</p>
-                <p className={styles.found}>{found}</p>
-              </li>
-            ))}
-          </ul>
+        <section className={styles.shot}>
+          <Image src={dashboard} alt="Knack's dashboard with the demo's income, spending, habits and subscriptions" sizes="(max-width: 1400px) 92vw, 1300px" />
         </section>
 
-        <section className={styles.close}>
-          <h2>What Knack leaves to you</h2>
-          <p>
-            Deciding what to do. Knack shows a habit and the figures behind it, and stops there.
+        <section id="privacy" className={styles.privacy}>
+          <h2>No data shared</h2>
+          <p className={styles.lead}>
+            Your files are opened, sorted and read inside your browser. Knack has no database and no sign-up, so there is
+            nowhere for a statement to be sent.
           </p>
-          <p>
-            It reads PDF statements from HDFC, ICICI, SBI, Axis and Kotak, and tradebooks from Zerodha, Angel One, Upstox, Groww, ICICI Direct and
-            HDFC Securities.
+          <div className={styles.checks}>
+            <div>
+              <h3>Watch it happen</h3>
+              <p>Open the Network tab in your browser&apos;s developer tools and add a file. Nothing from the file goes out.</p>
+            </div>
+            <div>
+              <h3>Read the rule</h3>
+              <p>The site tells your browser to block its pages from contacting any other website.</p>
+            </div>
+            <div>
+              <h3>Read the code</h3>
+              <p>All of it is <a href={REPO}>on GitHub</a>. You can also run Knack on your own computer.</p>
+            </div>
+          </div>
+          <p className={styles.exception}>
+            <strong>One exception, and it asks first.</strong> Looking up live share prices sends the symbols of the stocks
+            you hold, such as TCS, to Yahoo Finance. It never sends how many you own.
           </p>
+        </section>
+
+        <section className={styles.files}>
+          <h2>Bring a statement or a tradebook</h2>
+          <p>PDF statements from HDFC, ICICI, SBI, Axis and Kotak. Tradebooks from Zerodha, Angel One, Upstox, Groww, ICICI Direct and HDFC Securities.</p>
           <DemoLink className={styles.primary}>Try the demo</DemoLink>
         </section>
       </main>
 
       <footer className={styles.footer}>
-        <p>Knack gives no investment advice and is not registered with SEBI as an investment adviser.</p>
+        <p>Knack shows habits and gives no advice. It is not registered with SEBI as an investment adviser.</p>
         <Link href="/privacy">Privacy details</Link>
       </footer>
     </div>
