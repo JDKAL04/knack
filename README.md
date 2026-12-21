@@ -63,7 +63,7 @@ To update, run `git pull`, then `npm install` and `npm run build` again. To remo
 Press **Try the demo**, or **Use my own files** to upload yours:
 
 - **Bank statements (PDF):** HDFC, ICICI, SBI, Axis, Kotak. Scanned statements can't be read.
-- **Tradebooks (CSV or Excel):** Zerodha, Angel One, Upstox, Groww, ICICI Direct, HDFC Securities.
+- **Tradebooks (CSV or Excel):** Zerodha, Angel One, Upstox, Groww, ICICI Direct, HDFC Securities. Shares only: futures and options are left out.
 
 You can add several files; overlapping ones are not counted twice.
 

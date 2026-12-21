@@ -51,10 +51,13 @@ export default function ConnectPage() {
     try {
       const tradebook = parseTradebook(await readTable(file), broker);
       if (tradebook.trades.length === 0) {
-        throw new Error('No trades found in this file. Check that you selected the correct broker format.');
+        throw new Error(tradebook.derivatives
+          ? 'This file has only futures and options trades. Knack covers shares only, so nothing was added.'
+          : 'No trades found in this file. Check that you selected the correct broker format.');
       }
       const data = await saveUpload((stored) => addTradebook(stored, tradebook));
-      setAdded(`${tradebook.trades.length} trades`);
+      const leftOut = tradebook.derivatives ? ` and left out ${tradebook.derivatives} in futures and options, because Knack covers shares only` : '';
+      setAdded(`${tradebook.trades.length} trades${leftOut}`);
       setTotals(`${data.transactions.length} transactions and ${data.trades.length} trades`);
       setUnread(tradebook.parseErrors);
       setStep('done');
@@ -269,7 +272,7 @@ export default function ConnectPage() {
         >
           <Upload size={22} className="mx-auto mb-2" style={{ color: 'var(--text-faint)' }} />
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Drop your tradebook here</p>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-faint)' }}>or click to browse · CSV or Excel</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-faint)' }}>or click to browse · CSV or Excel · Shares only</p>
           <input
             ref={csvRef}
             type="file"

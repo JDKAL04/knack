@@ -26,6 +26,7 @@ export interface TradebookParseResult {
   trades: Trade[];
   parseErrors: string[];
   tradeCount: number;
+  derivatives: number; // futures and options left out
 }
 
 // Used only when the file has no brokerage column, as a share of the trade's value.
@@ -52,10 +53,8 @@ const COLUMNS = {
   brokerage: ['brokerage'],
   order: ['orderid'],
   status: ['orderstatus'],
-  // Upstox names only the underlying, so an option needs these to be told apart
-  optionType: ['instrumenttype'],
-  strike: ['strikeprice'],
-  expiry: ['expiry'],
+  segment: ['segment'],
+  expiry: ['expiry', 'expirydate'],
 };
 type Column = keyof typeof COLUMNS;
 
@@ -80,10 +79,16 @@ function parseSide(text: string): 'BUY' | 'SELL' | null {
   return null;
 }
 
+// Futures and options expire and can be sold before they are bought, so matching sales to purchases
+// and the tax rate, both made for shares, would give wrong answers.
+const DERIVATIVE_SEGMENT = /^(fo|fno|nfo|bfo|futures|options|cd|cds|com|mcx)$/;
+const DERIVATIVE_SYMBOL = /\d\s*(CE|PE)\b|\d[A-Z]{3}FUT$|^(OPT|FUT)(IDX|STK)\b/i;
+
 /** Reads a table of cells. Rows above the header, such as the client's name, are ignored. */
 export function parseTradebook(table: string[][], broker: SupportedBroker): TradebookParseResult {
   const trades: Trade[] = [];
   const parseErrors: string[] = [];
+  let derivatives = 0;
   const firstOfOrder = new Map<string, Trade>();
   const orderBrokerage: { order: string; amount: number; line: string }[] = [];
 
@@ -98,8 +103,11 @@ export function parseTradebook(table: string[][], broker: SupportedBroker): Trad
       if (!parseSide(cell('side')) && !cell('quantity')) continue; // blank line or footnote
       if (/cancel|reject|fail/i.test(cell('status'))) continue;
 
-      const option = parseNumber(cell('strike')) > 0;
-      const symbol = [cell('symbol'), ...(option ? [cell('strike'), cell('optionType'), cell('expiry')] : [])].join(' ');
+      const symbol = cell('symbol');
+      if (cell('expiry') || DERIVATIVE_SEGMENT.test(plain(cell('segment'))) || DERIVATIVE_SYMBOL.test(symbol)) {
+        if (parseNumber(cell('quantity')) !== 0) derivatives++; // zero is a brokerage row
+        continue;
+      }
       const date = parseDate(cell('date'));
       const side = parseSide(cell('side'));
       const quantity = parseNumber(cell('quantity'));
@@ -129,5 +137,5 @@ export function parseTradebook(table: string[][], broker: SupportedBroker): Trad
     }
   }
 
-  return { broker, trades, parseErrors, tradeCount: trades.length };
+  return { broker, trades, parseErrors, tradeCount: trades.length, derivatives };
 }

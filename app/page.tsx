@@ -158,7 +158,7 @@ export default function LandingPage() {
 
         <section className={styles.files}>
           <h2>Bring a statement or a tradebook</h2>
-          <p>PDF statements from HDFC, ICICI, SBI, Axis and Kotak. Tradebooks from Zerodha, Angel One, Upstox, Groww, ICICI Direct and HDFC Securities.</p>
+          <p>PDF statements from HDFC, ICICI, SBI, Axis and Kotak. Tradebooks from Zerodha, Angel One, Upstox, Groww, ICICI Direct and HDFC Securities, for shares only.</p>
           <DemoLink className={styles.primary}>Try the demo</DemoLink>
         </section>
       </main>
