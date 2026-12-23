@@ -166,6 +166,7 @@ export default function LandingPage() {
       <footer className={styles.footer}>
         <p>Knack shows habits and gives no advice. It is not registered with SEBI as an investment adviser.</p>
         <Link href="/privacy">Privacy details</Link>
+        <p>Open source under the <a href={`${REPO}/blob/main/LICENSE`}>MIT licence</a>. <a href={REPO}>Source code on GitHub</a>.</p>
       </footer>
     </div>
   );
